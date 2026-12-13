@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MoniR BG Studio — Remove • Change • Create</title>
+<style>
+:root{color-scheme:light;--bg:#f3f7ff;--card:#fff;--ink:#0b1f4d;--line:#cddaf5;--blue:#1557e0}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#081228;--card:#101e3d;--ink:#e8efff;--line:#2b3f6e;--blue:#3b78f5}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans Bengali",sans-serif}
+header,main,footer{max-width:1000px;margin:auto;padding:12px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:clamp(1.7rem,6vw,2.8rem);line-height:1.2}h2{margin:8px 0}
+nav{display:flex;gap:6px;overflow-x:auto;padding:4px 12px;max-width:1000px;margin:auto}
+button,select,.btn{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
+button.on,.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+button:disabled{opacity:.45}
+#drop{display:block;border:3px dashed var(--blue);border-radius:20px;background:var(--card);text-align:center;padding:28px 14px;cursor:pointer}
+#drop.over{filter:brightness(1.15)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+canvas,.box img{display:block;max-width:100%;max-height:60vh;margin:auto}
+.check{background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/20px 20px}
+label.s{display:block}input[type=range]{width:100%}
+.sw{width:40px;height:40px;padding:0;border-radius:50%}
+progress{width:100%}
+#list img{width:72px;height:72px;object-fit:cover;border-radius:6px}
+</style>
+</head>
+<body>
+<header><div><b style="font-size:1.3rem">MoniR BG Studio</b><br><small>Remove • Change • Create</small></div><button id="lang">বাংলা</button></header>
+<nav id="nav"></nav>
+<main>
+<section id="hero">
+ <h1 data-bn="ছবির ব্যাকগ্রাউন্ড স্বয়ংক্রিয়ভাবে মুছুন">Remove Image Background Automatically</h1>
+ <p data-bn="ছবি আপলোড করুন, কয়েক সেকেন্ডে ব্যাকগ্রাউন্ড মুছুন বা বদলান।">Upload your photo and remove or change its background in seconds.</p>
+</section>
+<section id="upload">
+ <label id="drop"><b data-bn="ছবি বেছে নিন বা এখানে টেনে আনুন">Choose photos or drop them here</b><br><small>JPG, JPEG, PNG, WebP</small><input id="file" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
+ <div class="row"><span data-bn="মান">Quality</span><select id="quality"><option value="fast">দ্রুত / Fast (মানুষের ছবি)</option><option value="best">সব ধরনের ছবি / Any object (slower)</option></select><label><input type="checkbox" id="hd"> HD (4096px)</label></div>
+ <p><small data-bn="ছবি আপনার ডিভাইসেই থাকে। প্রথমবার AI মডেল ডাউনলোডে ইন্টারনেট ও কিছু সময় লাগে।">Your photos stay on your device. The first run downloads the AI model, so it needs internet and takes longer.</small></p>
+ <p id="status" role="status"></p><progress id="bar" max="100" value="0" hidden></progress>
+</section>
+<section id="batch">
+ <div id="list" class="row"></div>
+ <div class="row"><button id="all" data-bn="সব PNG ডাউনলোড" hidden>Download all PNGs</button><button id="clear" data-bn="সব মুছুন" hidden>Clear all photos</button></div>
+</section>
+<section id="editor" hidden>
+ <div class="grid">
+  <div class="box"><b data-bn="আসল ছবি">Original</b><img id="orig" alt="Original photo"></div>
+  <div class="box"><b data-bn="ফলাফল">Result</b><canvas id="out" class="check"></canvas></div>
+ </div>
+ <div class="box" id="passport">
+  <h2 data-bn="পাসপোর্ট ছবি">Passport photo</h2>
+  <div class="row"><select id="size"><option value="35,45">35 × 45 mm</option><option value="40,50">40 × 50 mm</option><option value="50.8,50.8">2 × 2 inch</option><option value="20,25">Stamp 20 × 25 mm</option></select><select id="dpi"><option>300</option><option>600</option></select> DPI</div>
+  <small data-bn="মাথা-কাঁধের সোজা ছবি দিন। জমা দেওয়ার আগে অফিসিয়াল নিয়ম মিলিয়ে নিন।">Use a front-facing head-and-shoulders photo. Check the official rules before submitting.</small>
+ </div>
+ <div class="box">
+  <h2 data-bn="ব্যাকগ্রাউন্ড">Background</h2>
+  <div class="row" id="colors"><input type="color" id="custom" value="#8844cc" aria-label="Custom color"></div>
+  <div class="row" id="extra"><label class="btn"><span data-bn="নিজের ব্যাকগ্রাউন্ড">Upload background</span><input type="file" id="bgfile" accept="image/*" hidden></label></div>
+  <h2 data-bn="সম্পাদনা">Adjust</h2>
+  <div id="sliders" class="grid"></div>
+  <div class="row" id="align"><button data-a="-1" data-bn="বামে">Left</button><button data-a="0" data-bn="মাঝে">Center</button><button data-a="1" data-bn="ডানে">Right</button><button id="reset" data-bn="রিসেট">Reset</button></div>
+  <div class="row" id="resize"><span data-bn="প্রস্থ (px)">Output width (px)</span><input type="number" id="width" min="50" max="6000" style="width:110px"></div>
+ </div>
+ <div class="row"><button class="primary" id="png">Download PNG</button><button class="primary" id="jpg">Download JPG</button></div>
+</section>
+<section id="about" class="box" hidden>
+ <h2 data-bn="আমাদের সম্পর্কে">About Us</h2>
+ <p data-bn="MoniR BG Studio আপনার ব্রাউজারেই AI দিয়ে ব্যাকগ্রাউন্ড মোছে। কোনো ছবি সার্ভারে আপলোড হয় না। পেজ বন্ধ করলে ছবি মুছে যায়।">MoniR BG Studio removes backgrounds with AI inside your browser. Photos are never uploaded to a server and are gone when you close the page.</p>
+ <p><small>AI engine: MODNet and <a href="https://huggingface.co/briaai/RMBG-1.4">RMBG-1.4</a> (non-commercial use) with Transformers.js.</small></p>
+</section>
+</main>
+<footer><small>#MoniR-02 · v4</small></footer>
+<script>
+const $=id=>document.getElementById(id),mk=(t,p={})=>Object.assign(document.createElement(t),p);
+const LIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2';
+const cache={};
+function engine(){
+ const q=$('quality').value;
+ return cache[q]??=(async()=>{
+  const T=await import(LIB),fast=q==='fast',id=fast?'Xenova/modnet':'briaai/RMBG-1.4';
+  const model=await T.AutoModel.from_pretrained(id,{...(fast?{dtype:'fp32'}:{config:{model_type:'custom'},dtype:'q8'}),progress_callback:p=>{
+   if(p.status==='progress'&&p.file.endsWith('.onnx')){$('bar').hidden=false;$('bar').value=p.progress;say('Downloading AI model…','AI মডেল ডাউনলোড হচ্ছে…')}}});
+  const processor=await T.AutoProcessor.from_pretrained(id,fast?{}:{config:{do_normalize:true,do_pad:false,do_rescale:true,do_resize:true,image_mean:[.5,.5,.5],feature_extractor_type:'ImageFeatureExtractor',image_std:[1,1,1],resample:2,rescale_factor:1/255,size:{width:1024,height:1024}}});
+  return {T,model,processor};
+ })().catch(e=>{delete cache[q];throw e});
+}
+// Smooth the edge (blur) and trim the leftover halo (alpha curve)
+function refine(src,r,trim){
+ const W=src.width,H=src.height,c=mk('canvas',{width:W,height:H}),g=c.getContext('2d',{willReadFrequently:true});
+ const d=src.getContext('2d').getImageData(0,0,W,H),p=d.data,n=W*H;
+ let A=new Float32Array(n),B=new Float32Array(n);for(let i=0;i<n;i++)A[i]=p[i*4+3]/255;
+ const blur=(from,to,len,lines,step,line)=>{for(let j=0;j<lines;j++){const o=j*line,at=k=>from[o+Math.min(len-1,Math.max(0,k))*step];let sum=0;for(let k=-r;k<=r;k++)sum+=at(k);for(let k=0;k<len;k++){to[o+k*step]=sum/(2*r+1);sum+=at(k+r+1)-at(k-r)}}};
+ if(r){blur(A,B,W,H,1,W);blur(B,A,H,W,W,1)}
+ const lo=trim/100,hi=.95;
+ for(let i=0;i<n;i++){const t=Math.min(1,Math.max(0,(A[i]-lo)/(hi-lo)));p[i*4+3]=t*t*(3-2*t)*255}
+ g.putImageData(d,0,0);return c;
+}let items=[],cur=null,view='home',lang='en',bg=null,busy=false;
+
+const pages=[['home','Home','হোম'],['remove','Background Remover','ব্যাকগ্রাউন্ড রিমুভার'],['change','Background Changer','ব্যাকগ্রাউন্ড বদল'],['passport','Passport Photo Maker','পাসপোর্ট ছবি'],['batch','Batch Remover','একাধিক ছবি'],['about','About Us','আমাদের সম্পর্কে']];
+pages.forEach(([id,en,bn])=>{const b=mk('button',{textContent:en,id:'n-'+id,onclick:()=>go(id)});b.dataset.bn=bn;$('nav').append(b)});
+function go(v){
+ view=v;pages.forEach(p=>$('n-'+p[0]).classList.toggle('on',p[0]===v));
+ $('hero').hidden=v!=='home';$('about').hidden=v!=='about';$('upload').hidden=v==='about';
+ $('batch').hidden=v==='about';$('editor').hidden=v==='about'||!cur;
+ $('passport').hidden=v!=='passport';$('resize').hidden=v==='passport';
+ $('extra').hidden=v==='passport';
+ if(v==='passport'){if(!['#ffffff','#1557e0'].includes(bg))bg='#ffffff';reset()}else draw();
+}
+$('lang').onclick=()=>{
+ lang=lang==='en'?'bn':'en';document.documentElement.lang=lang;
+ document.querySelectorAll('[data-bn]').forEach(e=>{e.dataset.en??=e.textContent;e.textContent=e.dataset[lang]});
+ $('lang').textContent=lang==='en'?'বাংলা':'English';
+};
+const say=(en,bn)=>$('status').textContent=lang==='en'?en:bn;
+
+const sliders=[['zoom','Size','আকার',20,300,100],['x','Move left/right','ডানে-বামে',-100,100,0],['y','Move up/down','উপরে-নিচে',-100,100,0],['smooth','Edge smoothness','কিনারা মসৃণ',0,6,2],['trim','Edge trim','কিনারা ছাঁটা',0,60,20],['bright','Brightness','উজ্জ্বলতা',50,150,100],['contrast','Contrast','কনট্রাস্ট',50,150,100],['cl','Crop left %','বাম ক্রপ %',0,45,0],['cr','Crop right %','ডান ক্রপ %',0,45,0],['ct','Crop top %','উপর ক্রপ %',0,45,0],['cb','Crop bottom %','নিচ ক্রপ %',0,45,0]];
+sliders.forEach(([id,en,bn,min,max,value])=>{
+ const l=mk('label',{className:'s'}),s=mk('span',{textContent:en});s.dataset.bn=bn;
+ l.append(s,mk('input',{type:'range',id,min,max,value,oninput:()=>draw()}));$('sliders').append(l);
+});
+function reset(){sliders.forEach(s=>$(s[0]).value=s[5]);$('width').value=cur?cur.cut.width:'';draw()}
+$('reset').onclick=reset;
+$('align').onclick=e=>{const a=e.target.dataset.a;if(a===undefined||!cur)return;
+ if(a==='0'){$('x').value=$('y').value=0}else{
+  const W=$('out').width,p=place(W,$('out').height);$('x').value=a*Math.max(0,(W-p.w)/2)/W*100}
+ draw()};
+
+function swatch(value,label,style){const b=mk('button',{className:'sw'+(value?'':' check'),title:label,onclick:()=>{bg=value;draw()}});b.setAttribute('aria-label',label);if(style)b.style.background=style;return b}
+[[null,'Transparent'],['#ffffff','White'],['#1557e0','Blue'],['#d62828','Red'],['#218c4a','Green'],['#9aa0a8','Grey']].forEach(([v,n])=>$('colors').insertBefore(swatch(v,n,v),$('custom')));
+$('custom').oninput=e=>{bg=e.target.value;draw()};
+[['Sky','#8ec5fc','#ffffff'],['Sunset','#ff7e5f','#feb47b'],['Studio','#777f8c','#20242c'],['Mint','#d4fc79','#96e6a1']].forEach(([n,a,b])=>{
+ const c=mk('canvas',{width:1200,height:1200}),g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,1200);
+ gr.addColorStop(0,a);gr.addColorStop(1,b);g.fillStyle=gr;g.fillRect(0,0,1200,1200);
+ $('extra').append(swatch(c,n+' template',`linear-gradient(${a},${b})`));
+});
+$('bgfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{bg=await createImageBitmap(f);draw()}catch{say('Could not read that image.','ছবিটি পড়া যায়নি।')}e.target.value=''};
+
+// Decode with phone rotation applied, and limit size to save memory
+async function load(file){
+ const b=await createImageBitmap(file,{imageOrientation:'from-image'}),max=$('hd').checked?4096:1600,k=Math.min(1,max/Math.max(b.width,b.height));
+ const c=mk('canvas',{width:Math.round(b.width*k),height:Math.round(b.height*k)});c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return c;
+}
+const blobOf=(c,type='image/png')=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('Image too large')),type,.95));
+// Box around the visible person, used for passport centering
+function bounds(c){
+ const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let l=c.width,t=c.height,r=0,b=0;
+ for(let y=0;y<c.height;y+=2)for(let x=0;x<c.width;x+=2)if(d[(y*c.width+x)*4+3]>100){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)}
+ return r>l&&b>t?{l,t,w:r-l,h:b-t}:{l:0,t:0,w:c.width,h:c.height};
+}
+function add(files){
+ const all=[...files],ok=all.filter(f=>/^image\/(jpe?g|png|webp)$/.test(f.type)||/\.(jpe?g|png|webp)$/i.test(f.name)||!f.type);
+ if(ok.length<all.length||!all.length)say('Only JPG, PNG or WebP photos work.','শুধু JPG, PNG বা WebP ছবি দিন।');
+ else say('Photo received.','ছবি পাওয়া গেছে।');
+ ok.forEach(file=>{
+  const it={file,name:file.name.replace(/\.\w+$/,''),url:URL.createObjectURL(file)};
+  it.el=mk('button',{onclick:()=>it.cut&&select(it)});
+  it.el.append(mk('img',{src:it.url,alt:it.name}),mk('div',{textContent:'…'}));
+  items.push(it);$('list').append(it.el);
+ });
+ $('clear').hidden=!items.length;run();
+}
+async function run(){
+ if(busy)return;busy=true;$('clear').disabled=true;
+ let it;
+ while(it=items.find(i=>!i.done)){
+  it.done=true;const tag=it.el.lastChild;tag.textContent='⏳';$('bar').hidden=false;$('bar').removeAttribute('value');
+  try{
+   say('Loading AI engine…','AI ইঞ্জিন লোড হচ্ছে…');
+   const {T,model,processor}=await engine();
+   const src=await load(it.file);
+   say('Removing background… please wait','ব্যাকগ্রাউন্ড মোছা হচ্ছে… অপেক্ষা করুন');$('bar').removeAttribute('value');
+   await new Promise(r=>setTimeout(r,50));
+   const image=await T.RawImage.fromBlob(await blobOf(src));
+   const {pixel_values}=await processor(image);
+   const {output}=await model({input:pixel_values});
+   const mask=await T.RawImage.fromTensor(output[0].mul(255).to('uint8')).resize(src.width,src.height);
+   const g=src.getContext('2d'),d=g.getImageData(0,0,src.width,src.height);
+   for(let i=0;i<mask.data.length;i++)d.data[i*4+3]=d.data[i*4+3]*mask.data[i]/255;
+   g.putImageData(d,0,0);it.raw=src;it.cut=refine(src,2,20);it.edge='2,20';it.box=bounds(it.cut);
+   tag.textContent='✓';say('Done. Tap a photo to edit it.','শেষ। সম্পাদনা করতে ছবিতে ট্যাপ করুন।');
+   if(!cur)select(it);
+   $('all').hidden=false;
+  }catch(e){console.error(e);tag.textContent='✕';say('Failed: '+e.message+'. Check internet or try a smaller photo, then add it again.','ব্যর্থ হয়েছে। ইন্টারনেট দেখুন বা ছোট ছবি দিয়ে আবার চেষ্টা করুন।')}
+ }
+ busy=false;$('clear').disabled=false;$('bar').hidden=true;
+}
+function select(it){cur=it;$('orig').src=it.url;if(view==='home')go('remove');$('editor').hidden=view==='about';reset()}
+
+// Subject position on a W × H output
+function place(W,H){
+ const c=cur.cut,z=$('zoom').value/100;let sx,sy,sw,sh,s,dx,dy;
+ sx=c.width*$('cl').value/100;sy=c.height*$('ct').value/100;
+ sw=c.width-sx-c.width*$('cr').value/100;sh=c.height-sy-c.height*$('cb').value/100;
+ if(view==='passport'){
+  const b=cur.box;s=Math.max(W*.9/b.w,H*.91/b.h)*z;
+  dx=W/2-(b.l+b.w/2-sx)*s;dy=H*.09-(b.t-sy)*s;
+ }else{s=W/sw*z;dx=(W-sw*s)/2;dy=(H-sh*s)/2}
+ return {sx,sy,sw,sh,w:sw*s,h:sh*s,dx:dx+W*$('x').value/100,dy:dy+H*$('y').value/100};
+}
+// Brightness/contrast touch only colour, never face shape
+function adjusted(){
+ const br=$('bright').value/100,co=$('contrast').value/100;if(br===1&&co===1)return cur.cut;
+ const key=br+','+co;if(cur.key===key)return cur.adj;
+ const c=cur.cut,a=mk('canvas',{width:c.width,height:c.height}),g=a.getContext('2d'),d=c.getContext('2d').getImageData(0,0,c.width,c.height),p=d.data;
+ const t=new Uint8ClampedArray(256).map((_,i)=>(i*br-128)*co+128);
+ for(let i=0;i<p.length;i+=4){p[i]=t[p[i]];p[i+1]=t[p[i+1]];p[i+2]=t[p[i+2]]}
+ g.putImageData(d,0,0);cur.key=key;return cur.adj=a;
+}
+function draw(){
+ if(!cur)return;const o=$('out'),g=o.getContext('2d');let W,H;
+ const edge=$('smooth').value+','+$('trim').value;
+ if(cur.edge!==edge){cur.cut=refine(cur.raw,+$('smooth').value,+$('trim').value);cur.edge=edge;cur.key=''}
+ if(view==='passport'){const [w,h]=$('size').value.split(',');W=Math.round(w/25.4*$('dpi').value);H=Math.round(h/25.4*$('dpi').value)}
+ else{const c=cur.cut,ratio=c.height*(1-(+$('ct').value+ +$('cb').value)/100)/(c.width*(1-(+$('cl').value+ +$('cr').value)/100));
+  W=Math.min(6000,Math.max(50,+$('width').value||c.width));H=Math.round(W*ratio);if(H>6000){W=Math.round(W*6000/H);H=6000}}
+ o.width=W;o.height=H;g.imageSmoothingQuality='high';
+ if(typeof bg==='string'){g.fillStyle=bg;g.fillRect(0,0,W,H)}
+ else if(bg){const s=Math.max(W/bg.width,H/bg.height);g.drawImage(bg,(W-bg.width*s)/2,(H-bg.height*s)/2,bg.width*s,bg.height*s)}
+ const p=place(W,H);g.drawImage(adjusted(),p.sx,p.sy,p.sw,p.sh,p.dx,p.dy,p.w,p.h);
+}
+$('size').onchange=$('dpi').onchange=$('width').onchange=()=>draw();
+
+async function save(canvas,name,type){
+ const url=URL.createObjectURL(await blobOf(canvas,type));mk('a',{href:url,download:name}).click();
+ setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+const suffix=()=>view==='passport'?'-passport':'-moniR';
+// PNG keeps whatever background is selected (none = transparent)
+$('png').onclick=()=>save($('out'),cur.name+suffix()+'.png','image/png');
+$('jpg').onclick=()=>{const o=$('out'),c=mk('canvas',{width:o.width,height:o.height}),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(o,0,0);save(c,cur.name+suffix()+'.jpg','image/jpeg')};
+$('all').onclick=async()=>{for(const i of items.filter(i=>i.cut)){await save(i.cut,i.name+'-transparent.png','image/png');await new Promise(r=>setTimeout(r,600))}};
+$('clear').onclick=()=>{items.forEach(i=>URL.revokeObjectURL(i.url));items=[];cur=null;$('list').textContent='';$('orig').removeAttribute('src');$('editor').hidden=true;$('all').hidden=$('clear').hidden=true;say('','')};
+
+$('file').onchange=e=>{add(e.target.files);e.target.value=''};
+const drop=$('drop');
+addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+addEventListener('dragleave',()=>drop.classList.remove('over'));
+addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');add(e.dataTransfer.files)});
+go('home');
+// Fetch the model early so the first photo is quicker
+const warm=()=>engine().then(()=>{if(!busy){$('bar').hidden=true;say('AI ready.','AI প্রস্তুত।')}}).catch(()=>{});
+$('quality').onchange=warm;warm();
+addEventListener('error',e=>say('Error: '+e.message,'সমস্যা: '+e.message));
+addEventListener('unhandledrejection',e=>say('Error: '+e.reason,'সমস্যা: '+e.reason));
+if(location.protocol==='content:'||location.protocol==='file:')$('status').textContent='ফাইল থেকে সরাসরি খুললে AI নাও চলতে পারে। Netlify Drop দিয়ে লিংক বানিয়ে Chrome-এ খুলুন।';
+</script>
+</body>
+</html>
